@@ -104,16 +104,46 @@ class _KanbanScreenState extends State<KanbanScreen> {
             appBar: AppBar(
               backgroundColor: Colors.transparent,
               elevation: 0,
-              title: const Text(
-                'КАНБАН-ДОСКА',
-                style: TextStyle(
-                  color: AppColors.white,
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5,
-                ),
+            
+              title: Row(
+                children: [
+                  const SizedBox(width: 50),
+                  const Text(
+                    'КАНБАН-ДОСКА',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  AnimatedOpacity(
+                    opacity: (loaded?.canUndo ?? false) ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: IgnorePointer(
+                      ignoring: !(loaded?.canUndo ?? false),
+                      child: IconButton(
+                        icon: Icon(Icons.undo, color: AppColors.white.withAlpha(100)),
+                        onPressed: () =>
+                            context.read<KanbanBloc>().add(const UndoChange()),
+                      ),
+                    ),
+                  ),
+                  AnimatedOpacity(
+                    opacity: (loaded?.canRedo ?? false) ? 1.0 : 0.0,
+                    duration: const Duration(milliseconds: 200),
+                    child: IgnorePointer(
+                      ignoring: !(loaded?.canRedo ?? false),
+                      child: IconButton(
+                        icon: Icon(Icons.redo, color: AppColors.white.withAlpha(100)),
+                        onPressed: () =>
+                            context.read<KanbanBloc>().add(const RedoChange()),
+                      ),
+                    ),
+                  ),
+                ],
               ),
-              centerTitle: true,
               leading: IconButton(
                 icon: Icon(
                   _sidebarOpen ? Icons.menu_open : Icons.menu,
@@ -186,7 +216,7 @@ class _KanbanScreenState extends State<KanbanScreen> {
                           ),
                         ),
                       ),
-                      
+
                       // ДОСКА
                       Expanded(
                         child: ClipRRect(

@@ -58,3 +58,13 @@ class MoveFolder extends KanbanEvent {
 class SaveChanges extends KanbanEvent {
   const SaveChanges();
 }
+
+/// Откатывает последнее изменение доски.
+class UndoChange extends KanbanEvent {
+  const UndoChange();
+}
+
+/// Повторяет последнее отменённое изменение.
+class RedoChange extends KanbanEvent {
+  const RedoChange();
+}

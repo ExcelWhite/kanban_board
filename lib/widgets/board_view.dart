@@ -121,7 +121,7 @@ class _BoardViewState extends State<BoardView> {
                       color: color
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.white.withAlpha(20),
+                      color: AppColors.black.withAlpha(50),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(color: AppColors.grey),
                     ),

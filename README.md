@@ -1,6 +1,6 @@
 # Kanban Board — KPI Drive
 
-A Flutter Kanban board that reads and persists task data through the KPI Drive REST API. Tasks can be dragged between folders and reordered within folders. All changes autosave in the background with no user interaction required.
+A Flutter Kanban board that reads and persists task data through the KPI Drive REST API. Tasks can be dragged between folders and reordered within folders. All changes autosave in the background. Full undo/redo history is maintained locally.
 
 ---
 
@@ -11,6 +11,7 @@ Build an interactive Kanban board against the KPI Drive API. The board must:
 - Allow drag-and-drop reordering within and between folders
 - Allow drag-and-drop reordering of the columns themselves
 - Persist every change back to the server
+- Support undo and redo of any board action
 
 ### API
 
@@ -54,7 +55,7 @@ auth_user_id       40
 |---|---|---|
 | `flutter_bloc` | ^9.1.1 | State management (BLoC pattern) |
 | `dio` | ^5.9.2 | HTTP client with FormData support |
-| `equatable` | ^2.0.8 | Value equality on models and states — powers the diff logic |
+| `equatable` | ^2.0.8 | Value equality on models and states — powers the diff logic and undo comparison |
 | `either_dart` | ^1.0.0 | Functional error handling; API calls return `Either<String, T>` instead of throwing |
 | `flutter_dotenv` | ^6.0.1 | Loads Bearer token from `.env` at runtime |
 | `drag_and_drop_lists` | ^0.4.2 | Horizontal board with draggable columns and items |
@@ -83,7 +84,7 @@ Task cards use `BackdropFilter` (blur σ=10) with a semi-transparent fill derive
 
 ### State Management & Models
 
-The app uses the BLoC pattern. The bloc receives events (user actions), updates an immutable `KanbanBoard` model, and emits new states. Two board instances are kept in `KanbanLoaded` — `board` (what the user sees) and `savedBoard` (last confirmed server state) — enabling a precise diff before every save.
+The app uses the BLoC pattern. The bloc receives events (user actions), updates an immutable `KanbanBoard` model, and emits new states. `KanbanLoaded` holds four key fields: `board` (what the user sees), `savedBoard` (last confirmed server state for diff-based saving), and `history`/`future` stacks for undo/redo.
 
 ```mermaid
 classDiagram
@@ -108,12 +109,16 @@ classDiagram
         +int toIndex
     }
     class SaveChanges
+    class UndoChange
+    class RedoChange
 
     KanbanEvent <|-- LoadBoard
     KanbanEvent <|-- MoveTask
     KanbanEvent <|-- ReorderTask
     KanbanEvent <|-- MoveFolder
     KanbanEvent <|-- SaveChanges
+    KanbanEvent <|-- UndoChange
+    KanbanEvent <|-- RedoChange
 
     class KanbanState {
         <<abstract>>
@@ -123,9 +128,13 @@ classDiagram
     class KanbanLoaded {
         +KanbanBoard board
         +KanbanBoard savedBoard
+        +List~KanbanBoard~ history
+        +List~KanbanBoard~ future
         +bool hasPendingChanges
         +bool isSaving
         +String? saveError
+        +bool canUndo
+        +bool canRedo
     }
     class KanbanError {
         +String message
@@ -144,7 +153,10 @@ classDiagram
         +_onReorderTask()
         +_onMoveFolder()
         +_onSaveChanges()
+        +_onUndo()
+        +_onRedo()
         -_scheduleAutoSave()
+        -_pushHistory()
     }
 
     class KanbanBoard {
@@ -176,12 +188,16 @@ classDiagram
     KanbanBloc --> KanbanEvent : handles
     KanbanLoaded --> KanbanBoard : board
     KanbanLoaded --> KanbanBoard : savedBoard
+    KanbanLoaded --> KanbanBoard : history stack
+    KanbanLoaded --> KanbanBoard : future stack
     KanbanBoard "1" *-- "many" Folder : folders
     KanbanBoard "1" *-- "many" Task : tasks
     Folder --> Task : taskIds (ordered refs)
 ```
 
 `KanbanBoard.serialize()` produces a flat list of `{indicator_to_mo_id, parent_id, order}` for every task. The save logic diffs this against the same call on `savedBoard` — only the delta reaches the API.
+
+The `history` and `future` stacks hold immutable `KanbanBoard` snapshots. Because the model is immutable and Dart spread operators share unchanged references, each history entry allocates only the parts of the board that changed — not a full deep copy.
 
 ---
 
@@ -202,6 +218,7 @@ classDiagram
         -ScrollController _boardScrollController
         +_statusIndicator() Widget
         +_navigateToFolder(folderId)
+        note: AppBar title contains centered text\nwith undo/redo at right via AnimatedOpacity
     }
 
     class Sidebar {
@@ -239,7 +256,7 @@ classDiagram
     BoardView --> EmptyColumn : when folder is empty
 ```
 
-`KanbanScreen` uses a `BlocConsumer`: the **builder** rebuilds the UI on every state change; the **listener** fires only when a save completes to show the status indicator or error snackbar — avoiding unnecessary rebuilds from unrelated state transitions.
+`KanbanScreen` uses a `BlocConsumer`: the **builder** rebuilds the UI on every state change; the **listener** fires only when a save completes to show the status indicator or error snackbar. The undo/redo buttons live inside the AppBar title and are always present in the layout — they fade in/out via `AnimatedOpacity` so the title text never shifts position.
 
 ---
 
@@ -295,12 +312,37 @@ flowchart TD
 
 **Autosave debounce**
 
-A `Timer` in `KanbanBloc` fires `SaveChanges` 400 ms after the last drag. Each new drag resets the timer, grouping rapid moves into a single save.
+A `Timer` in `KanbanBloc` fires `SaveChanges` 2 seconds after the last drag. Each new drag resets the timer, grouping rapid moves into a single save.
 
 ```
-drag ── drag ── drag ──400ms──► SaveChanges
+drag ── drag ── drag ──2s──► SaveChanges
                  ↑ timer resets each time
 ```
+
+---
+
+### Undo / Redo
+
+Every board mutation (move task, reorder task, move folder) pushes the previous `KanbanBoard` onto a `history` stack before emitting the new state. Any action clears the `future` stack. Undoing pops from `history` and pushes to `future`; redoing does the reverse.
+
+```
+Action A → Action B → Action C      (current: C)
+history: [A, B]   future: []
+
+Undo →
+history: [A]      future: [B]       (current: B)
+
+Undo →
+history: []       future: [A, B]    (current: A — original)
+
+Redo →
+history: [A]      future: [B]       (current: B again)
+
+New Action D →
+history: [A, B]   future: []        (current: D — redo stack cleared)
+```
+
+The history is capped at 50 entries to bound memory. Because `KanbanBoard` is immutable and Dart shares unchanged map references, each entry is lightweight. Undo/redo integrate with autosave naturally — if the resulting board differs from `savedBoard`, the debounce timer fires and the server is updated automatically.
 
 ---
 
@@ -326,7 +368,7 @@ drag ── drag ── drag ──400ms──► SaveChanges
 
 **Problem:** `hasPendingChanges` was hardcoded to `true` on every `MoveTask` and `ReorderTask` event — including when a task was dropped in the same spot or moved and then moved back.
 
-**Solution:** After each mutation, `hasPendingChanges` is computed as `newBoard != savedBoard`. `KanbanBoard` implements `Equatable` with deep comparison across `folderIds`, `folders`, and `tasks`, so no-op and fully-reverted moves correctly evaluate to `false` at zero extra cost.
+**Solution:** After each mutation, `hasPendingChanges` is computed as `newBoard != savedBoard`. `KanbanBoard` implements `Equatable` with deep comparison across `folderIds`, `folders`, and `tasks`, so no-op and fully-reverted moves correctly evaluate to `false` at zero extra cost. This same mechanism means undoing all the way back to the last saved state also correctly clears the pending flag.
 
 ---
 
@@ -334,7 +376,7 @@ drag ── drag ── drag ──400ms──► SaveChanges
 
 **Problem:** Requiring a button press after every drag adds unnecessary friction. The underlying save logic was already designed to handle mid-save drags by tracking `latest.board` separately from `current.board`, so a manual trigger offered no technical advantage.
 
-**Solution:** The FAB was removed entirely. A debounced timer fires `SaveChanges` 400 ms after the last change. A minimal AppBar indicator shows a spinner during save and a checkmark for 2 seconds on success.
+**Solution:** The FAB was removed entirely. A debounced timer fires `SaveChanges` 2 seconds after the last change. A minimal AppBar indicator shows a spinner during save and a checkmark for 2 seconds on success.
 
 ---
 
@@ -343,3 +385,11 @@ drag ── drag ── drag ──400ms──► SaveChanges
 **Problem:** `fromApiTasks` built the folder map by iterating over raw API response rows. The column order on the board was therefore dependent on server response ordering — arbitrary and inconsistent between sessions.
 
 **Solution:** After grouping tasks by `parent_id`, folder entries are explicitly sorted ascending by folder ID before the map is constructed, giving a stable and reproducible default column order.
+
+---
+
+### 6. Undo/redo buttons displacing the title
+
+**Problem:** Conditionally adding and removing undo/redo `IconButton` widgets from the AppBar caused the title text to shift left and right as history changed, creating a distracting jitter.
+
+**Solution:** Both buttons are always present in the layout, each occupying their fixed 48 px slot. A `SizedBox(width: 96)` on the left mirrors the combined button width so the title text is mathematically centred at all times. `AnimatedOpacity` fades the buttons in and out over 200 ms instead of popping them in abruptly, and `IgnorePointer` blocks interaction when a button is invisible.

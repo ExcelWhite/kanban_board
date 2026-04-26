@@ -6,6 +6,8 @@ import '../models/kanban_board.dart';
 import 'kanban_event.dart';
 import 'kanban_state.dart';
 
+const _maxHistorySize = 50;
+
 /// Управляет состоянием доски и координирует сохранение данных через API.
 ///
 /// Мутации (MoveTask, ReorderTask) немедленно обновляют доску в памяти
@@ -27,9 +29,11 @@ class KanbanBloc extends Bloc<KanbanEvent, KanbanState> {
     on<ReorderTask>(_onReorderTask);
     on<MoveFolder>(_onMoveFolder);
     on<SaveChanges>(_onSaveChanges);
+    on<UndoChange>(_onUndo);
+    on<RedoChange>(_onRedo);
   }
 
-  /// Планирует автосохранение через 400 мс после последнего изменения.
+  /// Планирует автосохранение через 2 с после последнего изменения.
   /// Любое новое изменение в этом окне сбрасывает таймер, объединяя
   /// быстрые перетаскивания в одно сохранение.
   void _scheduleAutoSave() {
@@ -37,6 +41,14 @@ class KanbanBloc extends Bloc<KanbanEvent, KanbanState> {
     _saveDebounce = Timer(const Duration(seconds: 2), () {
       add(const SaveChanges());
     });
+  }
+
+  /// Добавляет [board] в конец [history], обрезая до [_maxHistorySize].
+  List<KanbanBoard> _pushHistory(List<KanbanBoard> history, KanbanBoard board) {
+    final updated = [...history, board];
+    return updated.length > _maxHistorySize
+        ? updated.sublist(updated.length - _maxHistorySize)
+        : updated;
   }
 
   @override
@@ -67,6 +79,8 @@ class KanbanBloc extends Bloc<KanbanEvent, KanbanState> {
     );
     emit(current.copyWith(
       board: newBoard,
+      history: _pushHistory(current.history, current.board),
+      future: const [],
       hasPendingChanges: newBoard != current.savedBoard,
       clearError: true,
     ));
@@ -83,6 +97,8 @@ class KanbanBloc extends Bloc<KanbanEvent, KanbanState> {
     );
     emit(current.copyWith(
       board: newBoard,
+      history: _pushHistory(current.history, current.board),
+      future: const [],
       hasPendingChanges: newBoard != current.savedBoard,
       clearError: true,
     ));
@@ -94,12 +110,48 @@ class KanbanBloc extends Bloc<KanbanEvent, KanbanState> {
     final current = state as KanbanLoaded;
     // Порядок колонок — только UI, parent_id и order задач не меняются,
     // поэтому изменения не помечаются как несохранённые.
+    // В историю добавляем для поддержки undo/redo перетаскивания колонок.
+    final newBoard = current.board.moveFolder(
+      folderId: event.folderId,
+      toIndex: event.toIndex,
+    );
     emit(current.copyWith(
-      board: current.board.moveFolder(
-        folderId: event.folderId,
-        toIndex: event.toIndex,
-      ),
+      board: newBoard,
+      history: _pushHistory(current.history, current.board),
+      future: const [],
     ));
+  }
+
+  void _onUndo(UndoChange event, Emitter<KanbanState> emit) {
+    if (state is! KanbanLoaded) return;
+    final current = state as KanbanLoaded;
+    if (!current.canUndo) return;
+
+    final previousBoard = current.history.last;
+    emit(current.copyWith(
+      board: previousBoard,
+      history: current.history.sublist(0, current.history.length - 1),
+      future: [...current.future, current.board],
+      hasPendingChanges: previousBoard != current.savedBoard,
+      clearError: true,
+    ));
+    if (previousBoard != current.savedBoard) _scheduleAutoSave();
+  }
+
+  void _onRedo(RedoChange event, Emitter<KanbanState> emit) {
+    if (state is! KanbanLoaded) return;
+    final current = state as KanbanLoaded;
+    if (!current.canRedo) return;
+
+    final nextBoard = current.future.last;
+    emit(current.copyWith(
+      board: nextBoard,
+      history: _pushHistory(current.history, current.board),
+      future: current.future.sublist(0, current.future.length - 1),
+      hasPendingChanges: nextBoard != current.savedBoard,
+      clearError: true,
+    ));
+    if (nextBoard != current.savedBoard) _scheduleAutoSave();
   }
 
   Future<void> _onSaveChanges(SaveChanges event, Emitter<KanbanState> emit) async {

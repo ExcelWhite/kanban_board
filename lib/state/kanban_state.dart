@@ -25,13 +25,25 @@ class KanbanLoaded extends KanbanState {
   /// Используется как базовый снимок для diff — в следующий запрос включаются
   /// только задачи, у которых изменился parent_id или order.
   final KanbanBoard savedBoard;
+
+  /// Стек прошлых состояний доски. Ограничен 50 записями.
+  final List<KanbanBoard> history;
+
+  /// Стек состояний, отменённых через undo. Очищается при любом новом изменении.
+  final List<KanbanBoard> future;
+
   final bool hasPendingChanges;
   final bool isSaving;
   final String? saveError;
 
+  bool get canUndo => history.isNotEmpty;
+  bool get canRedo => future.isNotEmpty;
+
   const KanbanLoaded(
     this.board, {
     required this.savedBoard,
+    this.history = const [],
+    this.future = const [],
     this.hasPendingChanges = false,
     this.isSaving = false,
     this.saveError,
@@ -40,6 +52,8 @@ class KanbanLoaded extends KanbanState {
   KanbanLoaded copyWith({
     KanbanBoard? board,
     KanbanBoard? savedBoard,
+    List<KanbanBoard>? history,
+    List<KanbanBoard>? future,
     bool? hasPendingChanges,
     bool? isSaving,
     String? saveError,
@@ -48,13 +62,16 @@ class KanbanLoaded extends KanbanState {
       KanbanLoaded(
         board ?? this.board,
         savedBoard: savedBoard ?? this.savedBoard,
+        history: history ?? this.history,
+        future: future ?? this.future,
         hasPendingChanges: hasPendingChanges ?? this.hasPendingChanges,
         isSaving: isSaving ?? this.isSaving,
         saveError: clearError ? null : (saveError ?? this.saveError),
       );
 
   @override
-  List<Object?> get props => [board, savedBoard, hasPendingChanges, isSaving, saveError];
+  List<Object?> get props =>
+      [board, savedBoard, history, future, hasPendingChanges, isSaving, saveError];
 }
 
 class KanbanError extends KanbanState {
