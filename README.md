@@ -1,29 +1,29 @@
-# Kanban Board — KPI Drive
+# Канбан-доска — KPI Drive
 
-A Flutter Kanban board that reads and persists task data through the KPI Drive REST API. Tasks can be dragged between folders and reordered within folders. All changes autosave in the background. Full undo/redo history is maintained locally.
+Flutter-приложение с канбан-доской, которое читает и сохраняет данные задач через REST API KPI Drive. Задачи можно перетаскивать между папками и менять порядок внутри них. Все изменения автоматически сохраняются в фоне. Поддерживается полная история отмены и повтора действий.
 
 ---
 
-## Task
+## Задача
 
-Build an interactive Kanban board against the KPI Drive API. The board must:
-- Fetch tasks grouped by folder (`parent_id`) and sorted by `order`
-- Allow drag-and-drop reordering within and between folders
-- Allow drag-and-drop reordering of the columns themselves
-- Persist every change back to the server
-- Support undo and redo of any board action
+Создать интерактивную канбан-доску на основе API KPI Drive. Доска должна:
+- Загружать задачи, сгруппированные по папке (`parent_id`) и отсортированные по `order`
+- Поддерживать перетаскивание задач внутри колонок и между ними
+- Поддерживать перетаскивание самих колонок
+- Сохранять каждое изменение на сервере
+- Поддерживать отмену и повтор любого действия на доске
 
 ### API
 
-**Base URL:** `https://api.dev.kpi-drive.ru/_api`  
-**Auth:** `Authorization: Bearer <token>` (loaded from `assets/.env`)
+**Базовый URL:** `https://api.dev.kpi-drive.ru/_api`  
+**Авторизация:** `Authorization: Bearer <token>` (загружается из `assets/.env`)
 
-| Purpose | Endpoint | Method |
+| Назначение | Endpoint | Метод |
 |---|---|---|
-| Fetch tasks | `/indicators/get_mo_indicators` | POST (FormData) |
-| Save a field | `/indicators/save_indicator_instance_field` | POST (FormData) |
+| Загрузка задач | `/indicators/get_mo_indicators` | POST (FormData) |
+| Сохранение поля | `/indicators/save_indicator_instance_field` | POST (FormData) |
 
-**Fetch payload**
+**Параметры запроса на загрузку**
 ```
 period_start    2026-04-01
 period_end      2026-04-30
@@ -34,57 +34,57 @@ response_fields name,indicator_to_mo_id,parent_id,order
 auth_user_id    40
 ```
 
-**Save payload** *(one field per request — a key API constraint that shapes the entire save strategy)*
+**Параметры запроса на сохранение** *(одно поле за запрос — ключевое ограничение API, которое определяет всю стратегию сохранения)*
 ```
 period_start       2026-04-01
 period_end         2026-04-30
 period_key         month
-indicator_to_mo_id <task id>
+indicator_to_mo_id <id задачи>
 field_name         parent_id | order
-field_value        <new value>
+field_value        <новое значение>
 auth_user_id       40
 ```
 
 ---
 
-## Solution
+## Решение
 
-### Dependencies
+### Зависимости
 
-| Package | Version | Role |
+| Пакет | Версия | Роль |
 |---|---|---|
-| `flutter_bloc` | ^9.1.1 | State management (BLoC pattern) |
-| `dio` | ^5.9.2 | HTTP client with FormData support |
-| `equatable` | ^2.0.8 | Value equality on models and states — powers the diff logic and undo comparison |
-| `either_dart` | ^1.0.0 | Functional error handling; API calls return `Either<String, T>` instead of throwing |
-| `flutter_dotenv` | ^6.0.1 | Loads Bearer token from `.env` at runtime |
-| `drag_and_drop_lists` | ^0.4.2 | Horizontal board with draggable columns and items |
+| `flutter_bloc` | ^9.1.1 | Управление состоянием (паттерн BLoC) |
+| `dio` | ^5.9.2 | HTTP-клиент с поддержкой FormData |
+| `equatable` | ^2.0.8 | Равенство значений для моделей и состояний — используется в логике diff и сравнении при отмене |
+| `either_dart` | ^1.0.0 | Функциональная обработка ошибок; вызовы API возвращают `Either<String, T>` вместо исключений |
+| `flutter_dotenv` | ^6.0.1 | Загрузка Bearer-токена из `.env` во время выполнения |
+| `drag_and_drop_lists` | ^0.4.2 | Горизонтальная доска с перетаскиваемыми колонками и элементами |
 
 ---
 
-## Style
+## Стиль
 
-The visual style follows the KPI Drive design language: dark backgrounds, high-contrast accent colours, and glassmorphism cards.
+Визуальный стиль следует дизайн-языку KPI Drive: тёмные фоны, контрастные акцентные цвета и карточки в стиле глассморфизма.
 
-| Token | Hex | Usage |
+| Токен | Hex | Использование |
 |---|---|---|
-| `black` | `#0A0A0A` | App background |
-| `grey` | `#333333` | Sidebar, column backgrounds |
-| `lime` | `#01FF00` | Success states, folder accents |
-| `blue` | `#0200FF` | Loading indicators, accents |
-| `red` | `#F6423D` | Error states, folder accents |
-| `yellow` | `#FFEB3A` | Folder accents |
-| `white` | `#FFFFFF` | Text and borders |
+| `black` | `#0A0A0A` | Фон приложения |
+| `grey` | `#333333` | Боковая панель, фон колонок |
+| `lime` | `#01FF00` | Состояния успеха, акценты папок |
+| `blue` | `#0200FF` | Индикаторы загрузки, акценты |
+| `red` | `#F6423D` | Состояния ошибок, акценты папок |
+| `yellow` | `#FFEB3A` | Акценты папок |
+| `white` | `#FFFFFF` | Текст и рамки |
 
-Task cards use `BackdropFilter` (blur σ=10) with a semi-transparent fill derived from the folder colour, creating a glassmorphism effect that ties each card visually to its column.
+Карточки задач используют `BackdropFilter` (размытие σ=10) с полупрозрачной заливкой на основе цвета папки, создавая эффект глассморфизма, который визуально привязывает каждую карточку к своей колонке.
 
 ---
 
-## Architecture
+## Архитектура
 
-### State Management & Models
+### Управление состоянием и модели
 
-The app uses the BLoC pattern. The bloc receives events (user actions), updates an immutable `KanbanBoard` model, and emits new states. `KanbanLoaded` holds four key fields: `board` (what the user sees), `savedBoard` (last confirmed server state for diff-based saving), and `history`/`future` stacks for undo/redo.
+Приложение использует паттерн BLoC. Bloc получает события (действия пользователя), обновляет неизменяемую модель `KanbanBoard` и генерирует новые состояния. `KanbanLoaded` содержит четыре ключевых поля: `board` (то, что видит пользователь), `savedBoard` (последнее подтверждённое серверное состояние для diff-сохранения) и стеки `history`/`future` для отмены/повтора.
 
 ```mermaid
 classDiagram
@@ -184,24 +184,24 @@ classDiagram
         +toJson(order)
     }
 
-    KanbanBloc --> KanbanState : emits
-    KanbanBloc --> KanbanEvent : handles
+    KanbanBloc --> KanbanState : генерирует
+    KanbanBloc --> KanbanEvent : обрабатывает
     KanbanLoaded --> KanbanBoard : board
     KanbanLoaded --> KanbanBoard : savedBoard
-    KanbanLoaded --> KanbanBoard : history stack
-    KanbanLoaded --> KanbanBoard : future stack
+    KanbanLoaded --> KanbanBoard : стек history
+    KanbanLoaded --> KanbanBoard : стек future
     KanbanBoard "1" *-- "many" Folder : folders
     KanbanBoard "1" *-- "many" Task : tasks
-    Folder --> Task : taskIds (ordered refs)
+    Folder --> Task : taskIds (упорядоченные ссылки)
 ```
 
-`KanbanBoard.serialize()` produces a flat list of `{indicator_to_mo_id, parent_id, order}` for every task. The save logic diffs this against the same call on `savedBoard` — only the delta reaches the API.
+`KanbanBoard.serialize()` формирует плоский список `{indicator_to_mo_id, parent_id, order}` для каждой задачи. Логика сохранения сравнивает его с аналогичным вызовом на `savedBoard` — в API попадает только дельта.
 
-The `history` and `future` stacks hold immutable `KanbanBoard` snapshots. Because the model is immutable and Dart spread operators share unchanged references, each history entry allocates only the parts of the board that changed — not a full deep copy.
+Стеки `history` и `future` хранят неизменяемые снимки `KanbanBoard`. Поскольку модель неизменяема, а оператор spread в Dart разделяет неизменившиеся ссылки, каждая запись в истории выделяет память только для изменившихся частей доски — не полную глубокую копию.
 
 ---
 
-### Widget Tree
+### Дерево виджетов
 
 ```mermaid
 classDiagram
@@ -218,7 +218,7 @@ classDiagram
         -ScrollController _boardScrollController
         +_statusIndicator() Widget
         +_navigateToFolder(folderId)
-        note: AppBar title contains centered text\nwith undo/redo at right via AnimatedOpacity
+        note: Заголовок AppBar содержит центрированный текст\nс кнопками отмены/повтора справа через AnimatedOpacity
     }
 
     class Sidebar {
@@ -249,140 +249,139 @@ classDiagram
     class EmptyColumn
 
     App --> KanbanScreen
-    KanbanScreen --> Sidebar : when sidebar open
+    KanbanScreen --> Sidebar : когда боковая панель открыта
     KanbanScreen --> BoardView
-    BoardView --> ColumnHeader : per folder
-    BoardView --> TaskCard : per task
-    BoardView --> EmptyColumn : when folder is empty
+    BoardView --> ColumnHeader : для каждой папки
+    BoardView --> TaskCard : для каждой задачи
+    BoardView --> EmptyColumn : когда папка пуста
 ```
 
-`KanbanScreen` uses a `BlocConsumer`: the **builder** rebuilds the UI on every state change; the **listener** fires only when a save completes to show the status indicator or error snackbar. The undo/redo buttons live inside the AppBar title and are always present in the layout — they fade in/out via `AnimatedOpacity` so the title text never shifts position.
+`KanbanScreen` использует `BlocConsumer`: **builder** перестраивает UI при каждом изменении состояния; **listener** срабатывает только когда сохранение завершается, чтобы показать индикатор статуса или snackbar с ошибкой. Кнопки отмены/повтора находятся внутри заголовка AppBar и всегда присутствуют в разметке — они плавно появляются/скрываются через `AnimatedOpacity`, поэтому текст заголовка никогда не смещается.
 
 ---
 
-### API Request Strategy
+### Стратегия API-запросов
 
-The save endpoint accepts **one field per request**. A full board change can require up to N×2 API calls. The strategy below minimises wall-clock time while respecting server constraints.
+Endpoint сохранения принимает **одно поле за запрос**. Полное изменение доски может потребовать до N×2 API-вызовов. Стратегия ниже минимизирует реальное время выполнения при соблюдении ограничений сервера.
 
-> **Constraint 1:** `order` must be written after `parent_id` for the same task — otherwise the server applies the new order value while the task is still in the old folder, causing 400 errors or silent data corruption.
+> **Ограничение 1:** `order` должен записываться после `parent_id` для той же задачи — иначе сервер применяет новое значение порядка пока задача ещё в старой папке, что вызывает ошибки 400 или тихую порчу данных.
 >
-> **Constraint 2:** Concurrent `order` writes to the same folder risk uniqueness collisions. Tasks in *different* folders are fully independent.
+> **Ограничение 2:** Параллельная запись `order` в одну папку рискует коллизиями уникальности. Задачи в *разных* папках полностью независимы.
 
 ```mermaid
 flowchart TD
-    A([SaveChanges triggered]) --> B[Serialize current board\nO of N]
-    B --> C[Diff vs savedBoard snapshot\nO of N]
-    C --> D{Any changes?}
-    D -- No --> Z([No-op])
-    D -- Yes --> E
+    A([SaveChanges запущен]) --> B[Сериализация текущей доски\nO от N]
+    B --> C[Diff с снимком savedBoard\nO от N]
+    C --> D{Есть изменения?}
+    D -- Нет --> Z([Нет операции])
+    D -- Да --> E
 
-    subgraph P1 ["⚡ Phase 1 — parent_id saves — fully parallel"]
-        E[Launch all parent_id calls simultaneously]
+    subgraph P1 ["⚡ Фаза 1 — сохранение parent_id — полностью параллельно"]
+        E[Запуск всех вызовов parent_id одновременно]
         E --> F[await Future.wait]
-        F --> G{Error on any call?}
-        G -- Yes --> H[Add to failedIds, continue]
-        G -- No --> I[All parent_id committed]
+        F --> G{Ошибка в каком-либо вызове?}
+        G -- Да --> H[Добавить в failedIds, продолжить]
+        G -- Нет --> I[Все parent_id зафиксированы]
         H --> I
     end
 
-    I --> J[Group order changes by new folder]
+    I --> J[Группировка изменений order по новой папке]
 
-    subgraph P2 ["⚡ Phase 2 — order saves — parallel across folders, sequential within"]
-        J --> K1["Folder A: task₁ → task₂ → task₃"]
-        J --> K2["Folder B: task₁ → task₂"]
-        J --> K3["Folder C: ..."]
-        K1 & K2 & K3 --> L[await Future.wait all chains]
+    subgraph P2 ["⚡ Фаза 2 — сохранение order — параллельно между папками, последовательно внутри"]
+        J --> K1["Папка A: задача₁ → задача₂ → задача₃"]
+        J --> K2["Папка B: задача₁ → задача₂"]
+        J --> K3["Папка C: ..."]
+        K1 & K2 & K3 --> L[await Future.wait всех цепочек]
     end
 
-    L --> M{Any failedIds?}
-    M -- Yes --> N[Revert failed tasks to\nsavedBoard positions]
-    M -- No --> O
-    N --> O[Emit updated board + savedBoard\nhasPendingChanges = board != savedBoard]
+    L --> M{Есть failedIds?}
+    M -- Да --> N[Откат упавших задач к\nпозициям из savedBoard]
+    M -- Нет --> O
+    N --> O[Выпустить обновлённые board + savedBoard\nhasPendingChanges = board != savedBoard]
 ```
 
-**Time improvement**
+**Улучшение по времени**
 
-| Scenario | Sequential | Two-phase parallel |
+| Сценарий | Последовательно | Двухфазный параллельный |
 |---|---|---|
-| N tasks, 1 folder | N × T | T + N × T |
-| N tasks, K equal folders | N × T | T + (N/K) × T |
-| 20 tasks, 4 folders | ~8 s* | ~1.2 s* |
+| N задач, 1 папка | N × T | T + N × T |
+| N задач, K равных папок | N × T | T + (N/K) × T |
+| 20 задач, 4 па��ки | ~8 с* | ~1,2 с* |
 
-*Estimated at T = 200 ms per call.*
+*Оценка при T = 200 мс на вызов.*
 
-**Autosave debounce**
+**Дебаунс автосохранения**
 
-A `Timer` in `KanbanBloc` fires `SaveChanges` 2 seconds after the last drag. Each new drag resets the timer, grouping rapid moves into a single save.
+`Timer` в `KanbanBloc` запускает `SaveChanges` через 2 секунды после последнего перетаскивания. Каждое новое перетаскивание сбрасывает таймер, объединяя быстрые перемещения в одно сохранение.
 
 ```
-drag ── drag ── drag ──2s──► SaveChanges
-                 ↑ timer resets each time
+перетаск. ── перетаск. ── перетаск. ──2с──► SaveChanges
+                  ↑ таймер сбрасывается каждый раз
 ```
 
 ---
 
-### Undo / Redo
+### Отмена / Повтор
 
-Every board mutation (move task, reorder task, move folder) pushes the previous `KanbanBoard` onto a `history` stack before emitting the new state. Any action clears the `future` stack. Undoing pops from `history` and pushes to `future`; redoing does the reverse.
+Каждая мутация доски (перемещение задачи, изменение порядка, перемещение папки) добавляет предыдущий `KanbanBoard` в стек `history` перед выпуском нового состояния. Любое действие очищает стек `future`. Отмена извлекает из `history` и добавляет в `future`; повтор делает обратное.
 
 ```
-Action A → Action B → Action C      (current: C)
+Действие A → Действие B → Действие C      (текущее: C)
 history: [A, B]   future: []
 
-Undo →
-history: [A]      future: [B]       (current: B)
+Отмена →
+history: [A]      future: [B]       (текущее: B)
 
-Undo →
-history: []       future: [A, B]    (current: A — original)
+Отмена →
+history: []       future: [A, B]    (текущее: A — исходное)
 
-Redo →
-history: [A]      future: [B]       (current: B again)
+Повтор →
+history: [A]      future: [B]       (текущее: снова B)
 
-New Action D →
-history: [A, B]   future: []        (current: D — redo stack cleared)
+Новое Действие D →
+history: [A, B]   future: []        (текущее: D — стек повтора очищен)
 ```
 
-The history is capped at 50 entries to bound memory. Because `KanbanBoard` is immutable and Dart shares unchanged map references, each entry is lightweight. Undo/redo integrate with autosave naturally — if the resulting board differs from `savedBoard`, the debounce timer fires and the server is updated automatically.
+История ограничена 50 записями для контроля памяти. Поскольку `KanbanBoard` неизменяем и Dart разделяет неизменившиеся ссылки на Map, каждая запись занимает мало памяти. Отмена/повтор естественно интегрируются с автосохранением — если итоговая доска отличается от `savedBoard`, таймер дебаунса срабатывает и сервер обновляется автоматически.
 
 ---
 
-## Problems & Solutions
+## Проблемы и решения
 
-### 1. Concurrent writes causing silent data loss
+### 1. Параллельные записи вызывают тихую потерю данных
 
-**Problem:** The original save used `Future.wait()` across all calls simultaneously. When many tasks changed, the server received concurrent `order` writes for the same folder. Tasks racing for the same order slot caused silent last-write-wins drops — the API returned OK but the data did not actually persist.
+**Проблема:** Исходное сохранение использовало `Future.wait()` для всех вызовов одновременно. При большом количестве изменённых задач сервер получал параллельные записи `order` для одной папки. Задачи, конкурирующие за один слот порядка, вызывали тихое затирание по принципу «последняя запись побеждает» — API возвращал OK, но данные фактически не сохранялись.
 
-**Solution:** Introduced the two-phase strategy: `parent_id` saves are safe to fully parallelise (independent rows), but `order` saves are grouped by folder and run sequentially within each group. Folders themselves run in parallel. This eliminates intra-folder race conditions while recovering most of the speed lost from strict sequentialisation.
-
----
-
-### 2. 400 error creating an infinite save loop
-
-**Problem:** Certain tasks carry a server-side constraint rejecting `parent_id` changes ("The metric folder cannot be changed"). When this occurred, the save aborted, `savedBoard` was never updated, `hasPendingChanges` remained `true`, and the next autosave hit the same 400 — an unbreakable loop.
-
-**Solution:** `parent_id` failures no longer abort the save. The failed task ID is collected in `failedIds` and the operation continues for all other tasks. After both phases, `revertFailed()` moves each rejected task back to its original position in both `board` and `savedBoard`. Because both boards now agree on that task's position, `hasPendingChanges` evaluates to `false` for it and it is never retried.
+**Решение:** Введена двухфазная стратегия: сохранение `parent_id` можно полностью распараллелить (независимые строки), а сохранение `order` группируется по папкам и выполняется последовательно внутри каждой группы. Сами папки обрабатываются параллельно. Это устраняет внутрипапочные гонки, сохраняя большую часть скорости по сравнению со строго последовательным подходом.
 
 ---
 
-### 3. hasPendingChanges incorrectly true on no-op drags
+### 2. Ошибка 400 создаёт бесконечный цикл сохранения
 
-**Problem:** `hasPendingChanges` was hardcoded to `true` on every `MoveTask` and `ReorderTask` event — including when a task was dropped in the same spot or moved and then moved back.
+**Проблема:** Некоторые задачи имеют серверное ограничение, отклоняющее изменение `parent_id` («The metric folder cannot be changed»). При возникновении этой ошибки сохранение прерывалось, `savedBoard` не обновлялся, `hasPendingChanges` оставался `true`, и следующее автосохранение снова попадало на тот же 400 — неразрываемый цикл.
 
-**Solution:** After each mutation, `hasPendingChanges` is computed as `newBoard != savedBoard`. `KanbanBoard` implements `Equatable` with deep comparison across `folderIds`, `folders`, and `tasks`, so no-op and fully-reverted moves correctly evaluate to `false` at zero extra cost. This same mechanism means undoing all the way back to the last saved state also correctly clears the pending flag.
-
----
-
-### 4. Manual save button replaced with autosave
-
-**Problem:** Requiring a button press after every drag adds unnecessary friction. The underlying save logic was already designed to handle mid-save drags by tracking `latest.board` separately from `current.board`, so a manual trigger offered no technical advantage.
-
-**Solution:** The FAB was removed entirely. A debounced timer fires `SaveChanges` 2 seconds after the last change. A minimal AppBar indicator shows a spinner during save and a checkmark for 2 seconds on success.
+**Решение:** Сбой `parent_id` больше не прерывает сохранение. ID упавшей задачи собирается в `failedIds` и операция продолжается для всех остальных задач. После обеих фаз `revertFailed()` возвращает каждую отклонённую задачу на её исходную позицию — как в `board`, так и в `savedBoard`. Поскольку обе доски теперь согласованы по позиции этой задачи, `hasPendingChanges` вычисляется как `false` для неё и повторных попыток не происходит.
 
 ---
 
-### 5. Non-deterministic column order on load
+### 3. hasPendingChanges некорректно срабатывает на нейтральных перетаскиваниях
 
-**Problem:** `fromApiTasks` built the folder map by iterating over raw API response rows. The column order on the board was therefore dependent on server response ordering — arbitrary and inconsistent between sessions.
+**Проблема:** `hasPendingChanges` жёстко устанавливался в `true` при каждом событии `MoveTask` и `ReorderTask` — включая случаи, когда задача бросалась на то же место или перемещалась и возвращалась обратно.
 
-**Solution:** After grouping tasks by `parent_id`, folder entries are explicitly sorted ascending by folder ID before the map is constructed, giving a stable and reproducible default column order.
+**Решение:** После каждой мутации `hasPendingChanges` вычисляется как `newBoard != savedBoard`. `KanbanBoard` реализует `Equatable` с глубоким сравнением по `folderIds`, `folders` и `tasks`, поэтому нейтральные и полностью отменённые перемещения корректно дают `false` без дополнительных затрат. Этот же механизм обеспечивает правильное снятие флага при отмене всех изменений до последнего сохранённого состояния.
 
+---
+
+### 4. Кнопка сохранения заменена на автосохранение
+
+**Проблема:** Требование нажимать кнопку после каждого перетаскивания создаёт лишнее трение. Логика сохранения уже была спроектирована для обработки перетаскиваний во время сохранения через отдельное отслеживание `latest.board` и `current.board`, поэтому ручной триггер не давал технического преимущества.
+
+**Решение:** FAB убран полностью. Таймер с дебаунсом запускает `SaveChanges` через 2 секунды после последнего изменения. Минималистичный индикатор в AppBar показывает спиннер во время сохранения и галочку на 2 секунды после успеха.
+
+---
+
+### 5. Недетерминированный порядок колонок при загрузке
+
+**Проблема:** `fromApiTasks` строил карту папок, итерируясь по сырым строкам ответа API. Порядок колонок на доске зависел от порядка ответа сервера — произвольного и непоследовательного между сессиями.
+
+**Решение:** После группировки задач по `parent_id` записи папок явно сортируются по возрастанию ID папки перед построением карты, что даёт стабильный и воспроизводимый порядок колонок по умолчанию.
