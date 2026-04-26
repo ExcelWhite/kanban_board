@@ -386,10 +386,3 @@ The history is capped at 50 entries to bound memory. Because `KanbanBoard` is im
 
 **Solution:** After grouping tasks by `parent_id`, folder entries are explicitly sorted ascending by folder ID before the map is constructed, giving a stable and reproducible default column order.
 
----
-
-### 6. Undo/redo buttons displacing the title
-
-**Problem:** Conditionally adding and removing undo/redo `IconButton` widgets from the AppBar caused the title text to shift left and right as history changed, creating a distracting jitter.
-
-**Solution:** Both buttons are always present in the layout, each occupying their fixed 48 px slot. A `SizedBox(width: 96)` on the left mirrors the combined button width so the title text is mathematically centred at all times. `AnimatedOpacity` fades the buttons in and out over 200 ms instead of popping them in abruptly, and `IgnorePointer` blocks interaction when a button is invisible.
